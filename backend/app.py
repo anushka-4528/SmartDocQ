@@ -347,7 +347,6 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 import os
-import uuid
 from dotenv import load_dotenv
 import jwt
 from datetime import datetime, timedelta, timezone
@@ -367,11 +366,8 @@ import fitz # PyMuPDF
 import docx
 from PIL import Image
 import pytesseract
-from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
-from werkzeug.utils import secure_filename
-import os
 import logging
+import time
 # This command creates your tables in the database if they don't exist
 models.Base.metadata.create_all(bind=database.engine)
 
@@ -393,12 +389,59 @@ UPLOAD_FOLDER = 'uploads'
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 bcrypt = Bcrypt(app)
-CORS(app)
 
 # --- AI Config ---
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 genai.configure(api_key=GOOGLE_API_KEY)
-MODEL_NAME = os.getenv("MODEL_NAME", "gemini-1.5-flash")
+MODEL_NAME = os.getenv("MODEL_NAME", "gemini-1.5-flash-latest")
+
+# Discover an available model for this API/version at runtime and cache it
+_CACHED_MODEL_NAME = None
+
+def _discover_available_model():
+    global _CACHED_MODEL_NAME
+    if _CACHED_MODEL_NAME:
+        return _CACHED_MODEL_NAME
+    try:
+        models = list(genai.list_models())
+        # Normalize supported methods key differences
+        def supports_generate(m):
+            methods = getattr(m, 'supported_generation_methods', None)
+            if not methods and hasattr(m, 'generation_methods'):
+                methods = getattr(m, 'generation_methods')
+            methods = set((methods or []))
+            return ('generateContent' in methods) or ('generate_content' in methods)
+
+        supported = [m for m in models if supports_generate(m)]
+        # Preferred order substrings
+        preferences = [
+            'gemini-1.5-flash-002',
+            'gemini-1.5-flash-001',
+            'gemini-1.5-flash-8b',
+            'gemini-1.5-flash',
+            'gemini-1.5-pro-002',
+            'gemini-1.5-pro-001',
+            'gemini-1.5-pro',
+        ]
+        names = [getattr(m, 'name', '') for m in supported]
+        # Names returned are like 'models/gemini-1.5-flash-001' — strip prefix
+        stripped = [n.split('/')[-1] for n in names]
+        # Avoid experimental models
+        stripped = [n for n in stripped if '-exp' not in n]
+        for pref in preferences:
+            for n in stripped:
+                if pref in n:
+                    _CACHED_MODEL_NAME = n
+                    return _CACHED_MODEL_NAME
+        # Fallback: first supported model
+        if stripped:
+            _CACHED_MODEL_NAME = stripped[0]
+            return _CACHED_MODEL_NAME
+    except Exception:
+        pass
+    # As last resort, return env/default value
+    _CACHED_MODEL_NAME = MODEL_NAME
+    return _CACHED_MODEL_NAME
 
 # =========================================================
 # Dependency to get a DB session for each request
@@ -625,6 +668,64 @@ def get_document_details(current_user, doc_id):
     finally:
         db.close()
 
+@app.get('/api/documents')
+@token_required
+def list_documents(current_user):
+    db: Session = next(get_db())
+    try:
+        query = db.query(models.Document)
+        # If your model has user_id, filter by it; otherwise return all
+        if hasattr(models.Document, 'user_id') and getattr(current_user, 'id', None) is not None:
+            query = query.filter(models.Document.user_id == current_user.id)
+        docs = query.order_by(models.Document.created_at.desc()).all()
+        return jsonify([
+            {
+                "id": d.id,
+                "filename": d.filename,
+                "created_at": d.created_at.isoformat() if getattr(d, 'created_at', None) else None,
+                # small preview for UI; avoid sending full text for huge docs
+                "text": (d.text or "")[:300]
+            }
+            for d in docs
+        ])
+    finally:
+        db.close()
+
+@app.delete('/api/documents/<int:doc_id>')
+@token_required
+def delete_document(current_user, doc_id):
+    db: Session = next(get_db())
+    try:
+        document = db.query(models.Document).filter(models.Document.id == doc_id).first()
+        if not document:
+            return jsonify({"error": "Document not found"}), 404
+
+        # Authorization: if user_id exists, ensure owner
+        if hasattr(models.Document, 'user_id') and getattr(current_user, 'id', None) is not None:
+            if document.user_id != current_user.id:
+                return jsonify({"error": "Not authorized to delete this document"}), 403
+
+        # Try to remove the file from disk
+        try:
+            if document.filename:
+                path = os.path.join(app.config['UPLOAD_FOLDER'], document.filename)
+                if os.path.exists(path):
+                    os.remove(path)
+        except Exception:
+            # Ignore file removal errors to not block DB cleanup
+            pass
+
+        # Delete related chunks/messages if you have FKs with cascade; otherwise manual cleanup
+        # Here we assume DB-level ON DELETE CASCADE for related rows where applicable
+        db.delete(document)
+        db.commit()
+        return jsonify({"message": "Document deleted"}), 200
+    except Exception as e:
+        db.rollback()
+        return jsonify({"error": f"Failed to delete document: {str(e)}"}), 500
+    finally:
+        db.close()
+
 # @app.get('/uploads/<filename>')
 # def uploaded_file(filename):
 #     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
@@ -634,7 +735,13 @@ def get_document_details(current_user, doc_id):
 def ask_question(current_user):
     db: Session = next(get_db())
     data = request.get_json()
-    doc_id = data.get('doc_id')
+    # Ensure doc_id is an integer to avoid type mismatch with DB (INTEGER)
+    raw_doc_id = data.get('doc_id')
+    try:
+        doc_id = int(raw_doc_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid doc_id; must be an integer."}), 400
+
     question = data.get('question', '').strip()
     
     try:
@@ -646,16 +753,53 @@ def ask_question(current_user):
         if not document:
             return jsonify({"error": "Document context not found"}), 404
 
-        prompt = build_prompt(context=document.text, question=question)
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content(prompt)
-        parsed = parse_llm_json(getattr(response, "text", ""))
+        # Reduce input tokens: limit context length defensively
+        safe_context = (document.text or "")[:6000]
+        prompt = build_prompt(context=safe_context, question=question)
+        # Discover or use cached available model
+        used_model = _discover_available_model()
+        model = genai.GenerativeModel(used_model)
+        # Exponential backoff retries on 429/quota
+        attempt = 0
+        max_attempts = 3
+        last_err_str = None
+        while attempt < max_attempts:
+            try:
+                response = model.generate_content(prompt)
+                break
+            except Exception as err:
+                err_str = str(err)
+                last_err_str = err_str
+                if '429' in err_str or 'quota' in err_str.lower() or 'rate' in err_str.lower():
+                    # Backoff with jitter
+                    sleep_s = (2 ** attempt) + (0.2 * attempt)
+                    time.sleep(sleep_s)
+                    attempt += 1
+                    continue
+                raise
+        else:
+            # All attempts failed with rate limit
+            retry_after = None
+            try:
+                import re
+                m = re.search(r"retry.*?(\d+\.?\d*)s", last_err_str or '', re.IGNORECASE)
+                if m:
+                    retry_after = float(m.group(1))
+            except Exception:
+                retry_after = None
+            message = 'Rate limit or quota exceeded for the Gemini API. Please check your plan/billing or retry later.'
+            payload = {"error": message, "details": last_err_str, "_used_model": used_model}
+            if retry_after is not None:
+                payload["retry_after_seconds"] = retry_after
+            return jsonify(payload), 429
+        response_text = getattr(response, "text", "")
+        parsed = parse_llm_json(response_text)
         
         assistant_message = models.Message(role='assistant', content=parsed['answer'], document_id=doc_id)
         db.add(assistant_message)
         db.commit()
 
-        return jsonify(parsed), 200
+        return jsonify({**parsed, "_used_model": used_model}), 200
     except Exception as e:
         db.rollback()
         return jsonify({"error": f"Failed to get response: {str(e)}"}), 500
