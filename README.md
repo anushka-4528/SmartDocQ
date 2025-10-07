@@ -73,4 +73,4 @@ To run this project, you will need to set up the following environment variables
 
 #### **Frontend (`smartdoc-frontend/.env`)**
 * `VITE_API_URL`: The full URL where the backend server is running (e.g., `http://localhost:5001` for development).
-* `VITE_GOOGLE_CLIENT_ID`: Your Google OAuth Client ID, used by the frontend to display the Google Sign-In button.
+* `VITE_GOOGLE_CLIENT_ID`: Your Google OAuth Client ID, used by the frontend to display the Google Sign-In button.# SmartDocQ
