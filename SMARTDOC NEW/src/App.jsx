@@ -28,8 +28,9 @@ function App() {
   }, [users]);
 
   const AppLayout = () => {
-    const location = useLocation();
-    const hideHeader = location.pathname === '/' || location.pathname === '/login' || location.pathname === '/signup';
+  const location = useLocation();
+  // Hide header on public/auth pages, the Document Q&A route, and the Upload page
+  const hideHeader = location.pathname === '/' || location.pathname === '/login' || location.pathname === '/signup' || location.pathname.startsWith('/qa') || location.pathname.startsWith('/upload');
     return (
       <>
         {!hideHeader && <AppHeader />}

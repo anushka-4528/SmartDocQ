@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from 'axios'; // Add this line
 import { FiUpload, FiFileText, FiFile, FiFilePlus, FiChevronDown } from "react-icons/fi";
@@ -11,6 +11,15 @@ const UploadPage = () => {
   const pdfInputRef = useRef(null);
   const wordInputRef = useRef(null);
   const textInputRef = useRef(null);
+
+  // Disable body scroll while on this page
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow || '';
+    };
+  }, []);
 
   // const handleFileUpload = async (event) => {
   //   const file = event.target.files[0];
@@ -74,6 +83,14 @@ const handleFileUpload = async (event) => {
 
   const token = localStorage.getItem('jwt_token');
 
+  // If there's no token, stop and redirect to login
+  if (!token) {
+    console.warn('No auth token found in localStorage. Redirecting to login.');
+    alert('You must be logged in to upload documents.');
+    navigate('/login');
+    return;
+  }
+
   try {
     const response = await axios.post('http://localhost:5001/api/documents', formData, {
       headers: {
@@ -94,12 +111,41 @@ const handleFileUpload = async (event) => {
     navigate(`/qa/${doc_id}`);
   } catch (err) {
     console.error('File upload failed:', err);
+    if (err.response?.status === 401) {
+      // Auth error — redirect to login
+      alert('Authentication error. Please log in again.');
+      navigate('/login');
+      return;
+    }
     alert('Upload failed: ' + (err.response?.data?.message || err.message));
   }
 };
 
   return (
-    <div className="hero" style={{maxWidth:'980px', margin:'0 auto', position:'relative'}}> 
+    <div className="hero" style={{maxWidth:'980px', margin:'0 auto', position:'relative', paddingTop: 72}}> 
+      {/* Fixed Top bar: brand left, logout pill right */}
+      <div style={{position:'fixed', top:12, left:12, right:12, display:'flex', justifyContent:'space-between', alignItems:'center', zIndex:9999, pointerEvents:'auto'}}>
+        <div style={{fontWeight:800, fontSize:18, color:'#fff', letterSpacing:0.4}}>SmartDocQ</div>
+        <button onClick={() => { localStorage.clear(); navigate('/login'); }}
+          style={{
+            display:'inline-flex',
+            alignItems:'center',
+            gap:8,
+            padding:'10px 18px',
+            borderRadius:14,
+            border:'1px solid rgba(255,255,255,0.12)',
+            background:'rgba(255, 255, 255, 0.18)',
+            color:'#fff',
+            cursor:'pointer',
+            boxShadow:'inset 0 1px 0 rgba(255,255,255,0.02)'
+          }}
+        >
+          {/* <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 13v-2H7V8l-5 4 5 4v-3h9z" fill="currentColor" />
+          </svg> */}
+          Logout
+        </button>
+      </div>
       <div className="auth-orb orb1"></div>
       <div className="auth-orb orb2"></div>
       <h1 style={{marginBottom:'10px'}}>SmartDocQ with GenAI</h1>
