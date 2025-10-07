@@ -29,7 +29,7 @@ function App() {
 
   const AppLayout = () => {
     const location = useLocation();
-    const hideHeader = location.pathname === '/';
+    const hideHeader = location.pathname === '/' || location.pathname === '/login' || location.pathname === '/signup';
     return (
       <>
         {!hideHeader && <AppHeader />}

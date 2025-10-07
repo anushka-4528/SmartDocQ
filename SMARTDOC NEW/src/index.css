@@ -43,8 +43,79 @@ html, body, #root {
 
 /* Professional Welcome Hero */
 .welcome-hero { min-height: 100vh; background:#0b0f14; position: relative; overflow: hidden; }
+/* Grok-like luminous background */
+.welcome-hero::after { /* subtle vignette */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 120% at 50% 60%, rgba(2,6,23,0) 40%, rgba(2,6,23,0.65) 70%, rgba(2,6,23,1) 100%);
+  pointer-events: none;
+}
+.grok-bg {
+  position: absolute;
+  inset: -20% -10% -20% -10%;
+  background:
+    radial-gradient(60% 45% at 72% 50%, rgba(255, 255, 255, 0) 0%, rgba(191, 219, 254, 0.037) 32%, rgba(15,23,42,0.0) 60%),
+    radial-gradient(42% 32% at 64% 52%, rgba(167, 139, 250, 0) 0%, rgba(15,23,42,0) 60%),
+    radial-gradient(36% 26% at 70% 48%, rgba(99,102,241,0.24) 0%, rgba(15,23,42,0) 60%),
+    radial-gradient(50% 35% at 72% 48%, rgba(56,189,248,0.20) 0%, rgba(15,23,42,0) 60%);
+  filter: blur(18px);
+  transform: translate3d(0,0,0);
+  animation: grokDrift 14s ease-in-out infinite alternate;
+}
+@keyframes grokDrift {
+  0%   { transform: translate3d(0,0,0) scale(1); }
+  50%  { transform: translate3d(-2%, -1%, 0) scale(1.03); }
+  100% { transform: translate3d(2%, 1%, 0) scale(1.02); }
+}
+
+/* Massive background title like GROK */
+.grok-title {
+  position: absolute;
+  left: 35%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: rgba(226,232,240,0.06);
+  text-shadow:
+    0 0 28px rgba(148,163,184,0.30),
+    0 0 80px rgba(99,102,241,0.24);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: screen;
+  /* Responsive sizing so it fits on all screens */
+  font-size: clamp(48px, 11vw, 150px);
+  animation: titleGlow 6s ease-in-out infinite;
+}
+
+/* Moving light sweep across hero (like Grok) */
+.grok-sweep {
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 200%;
+  height: 100%;
+  background: radial-gradient(35% 60% at 70% 50%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 40%, rgba(255,255,255,0) 60%);
+  mix-blend-mode: screen;
+  animation: sweep 10s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes sweep {
+  0% { transform: translateX(-20%); }
+  50% { transform: translateX(0%); }
+  100% { transform: translateX(20%); }
+}
+
+@keyframes titleGlow {
+  0%,100% { filter: drop-shadow(0 0 18px rgba(99,102,241,0.25)); }
+  50% { filter: drop-shadow(0 0 26px rgba(56,189,248,0.38)); }
+}
 .welcome-nav { display:flex; justify-content:space-between; align-items:center; padding:16px 28px; }
-.welcome-brand { font-weight:800; letter-spacing:.5px; cursor:pointer; }
+.welcome-brand { font-weight:800; letter-spacing:.5px; cursor:pointer; color:#f1f5f9; text-shadow: 0 0 10px rgba(99,102,241,0.45), 0 0 20px rgba(56,189,248,0.35); }
+.welcome-brand:hover { color:#ffffff; text-shadow: 0 0 14px rgba(99,102,241,0.6), 0 0 26px rgba(56,189,248,0.45); }
 .welcome-pill { display:flex; gap:8px; background: rgba(148,163,184,0.12); padding:6px; border-radius:18px; }
 .pill-link { background:transparent; border:none; color:#cbd5e1; padding:6px 12px; border-radius:12px; cursor:pointer; }
 .pill-link.active, .pill-link:hover { background: rgba(148,163,184,0.18); }
@@ -62,7 +133,7 @@ html, body, #root {
 .cta-primary:hover { filter: brightness(1.05); }
 .cta-secondary { background: rgba(148,163,184,0.12); color:#e5e7eb; border:1px solid rgba(148,163,184,0.2); padding:14px 18px; border-radius:12px; cursor:pointer; }
 .welcome-right { flex:1; display:flex; justify-content:center; }
-.welcome-bot { width: 360px; height: 360px; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45)); border-radius: 28px; background: radial-gradient(120px 120px at 50% 40%, rgba(59,130,246,0.35), rgba(56,189,248,0.15) 60%, transparent 61%), #0b1220; animation: floatY 6s ease-in-out infinite; }
+.welcome-bot { width: 360px; height: 360px; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45)); border-radius: 0; background: transparent; animation: floatY 6s ease-in-out infinite; }
 
 /* Animated background orbs */
 .welcome-orb { position:absolute; border-radius: 9999px; filter: blur(40px); opacity: 0.25; pointer-events: none; animation: drift 18s linear infinite; }
@@ -400,6 +471,14 @@ html, body, #root {
   justify-content: center;
   font-family: 'Inter', sans-serif;
 }
+
+/* Login split layout */
+.login-split { height: 100vh; display:flex; background:#0b0f14; overflow: hidden; }
+.login-left { position:relative; flex:1.2; height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.login-right { position:relative; flex:1; height:100vh; display:flex; align-items:center; justify-content:center; padding: 40px 24px; overflow:hidden; }
+
+/* Prevent page scroll when login/signup layout is mounted */
+body:has(.login-split) { overflow: hidden; }
 
 .logo-section {
   text-align: center;

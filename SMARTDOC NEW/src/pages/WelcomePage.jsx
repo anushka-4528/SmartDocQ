@@ -8,23 +8,24 @@ const WelcomePage = () => {
 
   return (
     <div className="welcome-hero">
+      {/* Grok-like luminous background and massive title */}
+      <div className="grok-bg"></div>
+      <div className="grok-sweep"></div>
+      <div className="grok-title">SmartDocQ</div>
       <div className="welcome-orb orb1"></div>
       <div className="welcome-orb orb2"></div>
       <div className="welcome-nav">
         <div className="welcome-brand" onClick={() => navigate('/')}>SmartDocQ</div>
-        <div className="welcome-actions">
-          <button className="pill-right" onClick={() => navigate('/login')}><FiLogIn size={16} />&nbsp;Login</button>
-        </div>
       </div>
 
       <div className="welcome-content">
         <div className="welcome-left">
           <div className="powered-by">POWERED BY&nbsp;<span>Gemini</span></div>
-          <h1 className="welcome-h1">Transform Your <span className="grad-text">Documents</span> with AI</h1>
-          <p className="welcome-sub">SmartDocQ helps you intelligently search, analyze, and extract insights from your documents — instantly and effortlessly.</p>
-          <p className="welcome-sub muted">Built on Gemini AI, SmartDocQ brings secure, reliable document automation right to your fingertips.</p>
+          <h1 className="welcome-h1">SmartDocQ: <span className="grad-text">Where AI Reads</span> So You Don’t<br></br> Have To.</h1>
+          <p className="welcome-sub">Upload documents. Ask questions. Get answers fast — no manual scanning.</p>
+          <p className="welcome-sub muted">Powered by Gemini for secure, reliable, and private document intelligence.</p>
           <div className="welcome-ctas">
-            <button className="cta-primary" onClick={() => navigate('/upload')}>Get Started →</button>
+            <button className="cta-primary" onClick={() => navigate('/login')}>Get Started →</button>
             <button className="cta-secondary" onClick={() => navigate('/signup')}><FiUserPlus size={16} />&nbsp;Create Account</button>
           </div>
         </div>
