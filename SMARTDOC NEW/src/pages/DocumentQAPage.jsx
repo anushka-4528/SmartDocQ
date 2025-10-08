@@ -2,6 +2,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
+
+// Set default auth header if token exists
+const token = localStorage.getItem('jwt_token');
+if (token) {
+  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+}
 
 // PDF Viewer
 import { Document, Page } from 'react-pdf';
@@ -146,6 +153,8 @@ const DocumentQAPage = () => {
       navigate('/login');
       return null;
     }
+    // Ensure Authorization header is set
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     return token;
   }, [navigate]);
 
@@ -166,9 +175,16 @@ const DocumentQAPage = () => {
     }
   }, [docId, tokenGuard]);
 
+  // Verify token validity immediately and set up automatic checks
+  const { isAuthenticated } = useAuth();
+
   useEffect(() => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
     fetchData();
-  }, [fetchData]);
+  }, [isAuthenticated, navigate, fetchData]);
 
   const onSetNumPages = useCallback((n) => setNumPages(n), []);
   const onPrevPage = useCallback(() => setPageNumber(p => Math.max(1, p - 1)), []);
@@ -227,11 +243,6 @@ const DocumentQAPage = () => {
     }
   }, [currentQuestion, isLoading, doc, tokenGuard, docId, resetTranscript]);
 
-  const handleLogout = useCallback(() => {
-    localStorage.clear();
-    navigate('/login');
-  }, [navigate]);
-
   const handleCopy = useCallback((text) => {
     navigator.clipboard.writeText(text);
     alert("Copied to clipboard!");
@@ -255,10 +266,7 @@ const DocumentQAPage = () => {
         </div>
 
         <div className="qa-right">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-            <h3>Ask me any question!</h3>
-            <button onClick={handleLogout} className="logout-btn">Logout</button>
-          </div>
+          <h3>Ask me any question!</h3>
 
           <div className="qa-history">
             {conversation.map((entry, index) => (
