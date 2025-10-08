@@ -41,6 +41,8 @@ load_dotenv(dotenv_path=Path(__file__).with_name(".env"))
 # ---- App setup ----
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret")
+# Log a short preview so you can verify the .env key is loaded on every restart
+print("🔐 Loaded SECRET_KEY:", (app.config["SECRET_KEY"][:10] + "...") if app.config["SECRET_KEY"] else "MISSING")
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16MB
 UPLOAD_FOLDER = "uploads"
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
@@ -70,7 +72,7 @@ except Exception:
     TEMPERATURE = 0.2
 
 # Auth token lifetime (hours). Make this long so restarts don’t log you out.
-TOKEN_TTL_HOURS = int(os.getenv("TOKEN_TTL_HOURS", "168"))  # default 7 days
+TOKEN_TTL_HOURS = int(os.getenv("TOKEN_TTL_HOURS", "720"))  # default 30 days
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 

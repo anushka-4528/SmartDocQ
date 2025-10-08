@@ -1,5 +1,5 @@
-// src/App.jsx
-import React, { useEffect, useState } from "react";
+// // src/App.jsx
+import React from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 import WelcomePage from "./pages/WelcomePage";
@@ -13,8 +13,14 @@ import AppHeader from "./components/AppHeader";
 import { useAuth } from "./context/AuthContext";
 
 const RequireAuth = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isBootstrapped } = useAuth();
   const location = useLocation();
+
+  // Avoid redirect flicker while we're validating the stored token on load
+  if (!isBootstrapped) {
+    return null; // or a loader/spinner
+  }
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
@@ -22,17 +28,6 @@ const RequireAuth = ({ children }) => {
 };
 
 function App() {
-  const [users, setUsers] = useState(() => {
-    const savedUsers = localStorage.getItem("app_users");
-    return savedUsers
-      ? JSON.parse(savedUsers)
-      : [{ email: "demo@smartdocq.com", password: "123456", name: "Demo User" }];
-  });
-
-  useEffect(() => {
-    localStorage.setItem("app_users", JSON.stringify(users));
-  }, [users]);
-
   const location = useLocation();
   const hideHeader =
     location.pathname === "/" ||
@@ -46,8 +41,8 @@ function App() {
       {!hideHeader && <AppHeader />}
       <Routes>
         <Route path="/" element={<WelcomePage />} />
-        <Route path="/login" element={<LoginPage users={users} />} />
-        <Route path="/signup" element={<SignupPage users={users} setUsers={setUsers} />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
 
         <Route
           path="/upload"
