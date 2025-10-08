@@ -1,451 +1,90 @@
-# from flask import Flask, request, jsonify
-# from flask_cors import CORS
-# from flask_bcrypt import Bcrypt
-# import os
-# from dotenv import load_dotenv
-# import jwt
-# from datetime import datetime, timedelta, timezone
-# from functools import wraps
-# from flask import send_from_directory
-# # --- Google Auth & DB Imports ---
-# from google.oauth2 import id_token
-# from google.auth.transport import requests
-# from sqlalchemy.orm import Session
-# import models
-# import database
-
-# # --- Your other imports ---
-# import google.generativeai as genai
-# from prompts import build_prompt, parse_llm_json
-
-# # This command creates your tables in the database if they don't exist
-# models.Base.metadata.create_all(bind=database.engine)
-
-# # =========================================================
-# # Config
-# # =========================================================
-# load_dotenv()
-# app = Flask(__name__)
-# UPLOAD_FOLDER = 'uploads'
-# app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-# os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
-# app.config['SECRET_KEY'] = 'your-super-secret-key-that-no-one-knows'
-# bcrypt = Bcrypt(app)
-# CORS(app)
-
-# # --- AI Config ---
-# GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-# genai.configure(api_key=GOOGLE_API_KEY)
-# MODEL_NAME = os.getenv("MODEL_NAME", "gemini-1.5-flash")
-# TEMPERATURE = float(os.getenv("TEMPERATURE", "0.2"))
-
-# # =========================================================
-# # Dependency to get a DB session for each request
-# # =========================================================
-# def get_db():
-#     db = database.SessionLocal()
-#     try:
-#         yield db
-#     finally:
-#         db.close()
-
-# # =========================================================
-# # Authentication Decorator
-# # =========================================================
-# def token_required(f):
-#     @wraps(f)
-#     def decorated(*args, **kwargs):
-#         token = None
-#         if 'Authorization' in request.headers:
-#             token = request.headers['Authorization'].split(" ")[1]
-        
-#         if not token:
-#             return jsonify({'message': 'Token is missing!'}), 401
-        
-#         try:
-#             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-#             db: Session = next(get_db())
-#             current_user = db.query(models.User).filter_by(email=data['email']).first()
-#             if not current_user:
-#                  return jsonify({'message': 'User not found!'}), 401
-#         except Exception as e:
-#             return jsonify({'message': 'Token is invalid!', 'error': str(e)}), 401
-        
-#         # Pass the user object to the decorated function
-#         return f(current_user, *args, **kwargs)
-#     return decorated
-
-# # =========================================================
-# # Routes
-# # =========================================================
-
-# # @app.post('/api/register')
-# # def register():
-# #     db: Session = next(get_db())
-# #     data = request.get_json()
-    
-# #     try:
-# #         if not data or not data.get('email') or not data.get('password'):
-# #             return jsonify({'message': 'Missing data'}), 400
-
-# #         db_user = db.query(models.User).filter(models.User.email == data['email']).first()
-# #         if db_user:
-# #             return jsonify({'message': 'User already exists!'}), 409
-
-# #         hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-# #         new_user = models.User(
-# #             name=data.get('name'),
-# #             email=data['email'],
-# #             hashed_password=hashed_password
-# #         )
-        
-# #         db.add(new_user)
-# #         db.commit()
-# #         db.refresh(new_user)
-        
-# #         return jsonify({'message': 'Registered successfully!'}), 201
-# #     except Exception as e:
-# #         db.rollback()
-# #         print(f"ERROR in /api/register: {e}")
-# #         return jsonify({'message': 'Server error during registration'}), 500
-
-# # @app.post('/api/register')
-# # def register():
-# #     db: Session = next(get_db())
-# #     data = request.get_json()
-# #     print(f"--- REGISTER: Received data: {data} ---")
-
-# #     try:
-# #         # ... validation checks ...
-
-# #         hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-# #         new_user = models.User(
-# #             name=data.get('name'),
-# #             email=data['email'],
-# #             hashed_password=hashed_password
-# #         )
-        
-# #         print(f"--- REGISTER: Adding new user {new_user.email} to session... ---")
-# #         db.add(new_user)
-        
-# #         print("--- REGISTER: Committing to database... ---")
-# #         db.commit()
-        
-# #         db.refresh(new_user)
-# #         print(f"--- REGISTER: User {new_user.email} committed successfully. ---")
-        
-# #         return jsonify({'message': 'Registered successfully!'}), 201
-            
-# #     except Exception as e:
-# #         db.rollback()
-# #         # This will print the exact database error to your terminal
-# #         print(f"--- REGISTER: DATABASE ERROR: {e} ---") 
-# #         return jsonify({'message': 'Server error during registration'}), 500
-# # In backend/app.py
-
-# @app.post('/api/register')
-# def register():
-#     db: Session = next(get_db())
-#     data = request.get_json()
-#     print(f"--- REGISTER: Received data: {data} ---")
-
-#     try:
-#         if not data or not data.get('email') or not data.get('password'):
-#             return jsonify({'message': 'Missing data'}), 400
-
-#         db_user = db.query(models.User).filter(models.User.email == data['email']).first()
-#         if db_user:
-#             return jsonify({'message': 'User already exists!'}), 409
-
-#         hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-#         new_user = models.User(
-#             name=data.get('name'),
-#             email=data['email'],
-#             hashed_password=hashed_password
-#         )
-
-#         print(f"--- REGISTER: Adding new user {new_user.email} to session... ---")
-#         db.add(new_user)
-
-#         print("--- REGISTER: Committing to database... ---")
-#         db.commit()
-
-#         db.refresh(new_user)
-#         print(f"--- REGISTER: User {new_user.email} committed successfully. ---")
-
-#         return jsonify({'message': 'Registered successfully!'}), 201
-
-#     except Exception as e:
-#         db.rollback()
-#         # This will print the exact database error to your terminal
-#         print(f"--- REGISTER: DATABASE ERROR: {e} ---") 
-#         return jsonify({'message': 'Server error during registration'}), 500
-#     finally:
-#         db.close() # CRITICAL: Ensure the session is closed
-
-# @app.post('/api/google-login')
-# def google_login():
-#     db: Session = next(get_db())
-#     data = request.get_json()
-#     token_from_frontend = data.get('credential')
-    
-#     try:
-#         idinfo = id_token.verify_oauth2_token(
-#             token_from_frontend, 
-#             requests.Request(), 
-#             os.getenv("VITE_GOOGLE_CLIENT_ID")
-#         )
-#         email = idinfo['email']
-#         name = idinfo['name']
-        
-#         user = db.query(models.User).filter(models.User.email == email).first()
-#         if not user:
-#             print(f"--- GOOGLE: Creating new user {email} ---")
-#             user = models.User(name=name, email=email, hashed_password=None)
-#             db.add(user)
-#             db.commit()
-#             db.refresh(user)
-#             print(f"--- GOOGLE: User {email} committed successfully ---")
-
-#         # ... create and return JWT ...
-        
-#     except Exception as e:
-#         db.rollback()
-#         print(f"--- GOOGLE: DATABASE ERROR: {e} ---")
-#         return jsonify({'message': 'Invalid Google token!'}), 401
-
-# @app.post('/api/login')
-# def login():
-#     db: Session = next(get_db())
-#     data = request.get_json()
-    
-#     user = db.query(models.User).filter(models.User.email == data['email']).first()
-
-#     if not user or not user.hashed_password or not bcrypt.check_password_hash(user.hashed_password, data['password']):
-#         return jsonify({'message': 'Invalid credentials!'}), 401
-    
-#     token = jwt.encode({
-#         'email': user.email, 
-#         'role': user.role,
-#         'exp': datetime.now(timezone.utc) + timedelta(hours=24)
-#     }, app.config['SECRET_KEY'], algorithm="HS256")
-
-#     return jsonify({'token': token})
-
-# # @app.post('/api/google-login')
-# # def google_login():
-# #     db: Session = next(get_db())
-# #     data = request.get_json()
-# #     token_from_frontend = data.get('credential')
-    
-# #     try:
-# #         idinfo = id_token.verify_oauth2_token(
-# #             token_from_frontend, 
-# #             requests.Request(), 
-# #             os.getenv("VITE_GOOGLE_CLIENT_ID")
-# #         )
-        
-# #         email = idinfo['email']
-# #         name = idinfo['name']
-        
-# #         user = db.query(models.User).filter(models.User.email == email).first()
-# #         if not user:
-# #             user = models.User(name=name, email=email, hashed_password=None, role='student')
-# #             db.add(user)
-# #             db.commit()
-# #             db.refresh(user)
-
-# #         app_token = jwt.encode({
-# #             'email': user.email,
-# #             'role': user.role,
-# #             'exp': datetime.now(timezone.utc) + timedelta(hours=24)
-# #         }, app.config['SECRET_KEY'], algorithm="HS256")
-        
-# #         return jsonify({'token': app_token})
-# #     except ValueError as e:
-# #         print(f"ERROR in /api/google-login: {e}")
-# #         return jsonify({'message': 'Invalid Google token!'}), 401
-
-# # In backend/app.py
-
-# @app.post('/api/ask')
-# @token_required
-# def ask_question(current_user):
-#     db: Session = next(get_db())
-#     data = request.get_json()
-#     doc_id = data.get('doc_id')
-#     question_text = data.get('question')
-
-#     # 1. Save the user's question to the database
-#     user_message = models.Message(role='user', content=question_text, document_id=doc_id)
-#     db.add(user_message)
-#     db.commit()
-
-#     # 2. Get the document context and call the AI
-#     document = db.query(models.Document).filter(models.Document.id == doc_id).first()
-#     # ... logic to call Gemini API using document.text ...
-#     ai_answer = "This is the AI's response." # Placeholder
-
-#     # 3. Save the AI's answer to the database
-#     assistant_message = models.Message(role='assistant', content=ai_answer, document_id=doc_id)
-#     db.add(assistant_message)
-#     db.commit()
-    
-#     return jsonify({"answer": ai_answer})
-# # In backend/app.py
-# # You will need to add your text extraction helper functions back to the backend
-
-# @app.post('/api/documents')
-# @token_required
-# def upload_and_process_document(current_user):
-#     db: Session = next(get_db())
-#     if 'file' not in request.files:
-#         return jsonify({"error": "No file part"}), 400
-    
-#     file = request.files['file']
-#     # You would use a secure filename and save the file
-#     # Then extract the text using your helper functions (like in your old app.py)
-#     extracted_text = "..." # Placeholder for extracted text
-
-#     new_document = models.Document(
-#         text=extracted_text,
-#         filename=file.filename,
-#         # Associate with the user if you add a user_id to the Document model
-#     )
-#     db.add(new_document)
-#     db.commit()
-#     db.refresh(new_document)
-    
-#     return jsonify({"message": "Document processed", "doc_id": new_document.id})
-# # In backend/app.py
-
-# @app.get('/api/documents/<int:doc_id>')
-# @token_required
-# def get_document_details(current_user, doc_id):
-#     db: Session = next(get_db())
-    
-#     document = db.query(models.Document).filter(models.Document.id == doc_id).first()
-#     if not document:
-#         return jsonify({"error": "Document not found"}), 404
-        
-#     # Query for all messages related to this document
-#     messages = db.query(models.Message).filter(models.Message.document_id == doc_id).all()
-    
-#     return jsonify({
-#         "text": document.text,
-#         "conversation": [{"role": msg.role, "content": msg.content} for msg in messages]
-#     })
-
-# # =========================================================
-# # Server Execution
-# # =========================================================
-# if __name__ == '__main__':
-#     app.run(host="0.0.0.0", port=5001, debug=True)
+# backend/app.py
+from __future__ import annotations
+import os
+import time
+import logging
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
-import os
+from werkzeug.utils import secure_filename
+
 from dotenv import load_dotenv
-import jwt
-from datetime import datetime, timedelta, timezone
-from functools import wraps
-from werkzeug.utils import secure_filename # Add this import
-# --- Google Auth & DB Imports ---
-from google.oauth2 import id_token
-from google.auth.transport import requests
 from sqlalchemy.orm import Session
+from sqlalchemy import func
+
+# Google Login deps
+from google.oauth2 import id_token
+from google.auth.transport import requests as g_requests
+
+# Local modules
 import models
 import database
-from flask import send_from_directory
-# --- Text Extraction & AI Imports ---
-import google.generativeai as genai
-from prompts import build_prompt, parse_llm_json
-import fitz # PyMuPDF
+
+# Optional text extraction deps
+import fitz  # PyMuPDF
 import docx
 from PIL import Image
 import pytesseract
-import logging
-import time
-# This command creates your tables in the database if they don't exist
-models.Base.metadata.create_all(bind=database.engine)
 
-# =========================================================
-# Config
-# =========================================================
-load_dotenv()
+# New deps for URL importing
+import requests
+from bs4 import BeautifulSoup
+
+# ---- Load env early ----
+load_dotenv(dotenv_path=Path(__file__).with_name(".env"))
+
+# ---- App setup ----
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.getenv("SECRET_KEY", "a_default_secret_key")
-
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
-CORS(app, resources={r"/api/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]}}, supports_credentials=True)
-CORS(app, resources={r"/uploads/*": {"origins": "*"}})
-
-
-# logging so exceptions show clearly in console
-logging.basicConfig(level=logging.DEBUG)
-UPLOAD_FOLDER = 'uploads'
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret")
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16MB
+UPLOAD_FOLDER = "uploads"
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# CORS
+CORS(app, resources={
+    r"/api/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]},
+    r"/uploads/*": {"origins": "*"},
+}, supports_credentials=True)
+
+logging.basicConfig(level=logging.DEBUG)
 bcrypt = Bcrypt(app)
 
-# --- AI Config ---
+# ---- DB: ensure tables exist ----
+models.Base.metadata.create_all(bind=database.engine)
+
+# ---- AI toggles / config ----
+AI_ENABLED = os.getenv("AI_ENABLED", "true").lower() == "true"
+TESTING_MODE_ON_RATE_LIMIT = os.getenv("TESTING_MODE_ON_RATE_LIMIT", "true").lower() == "true"
+MODEL_NAME = os.getenv("MODEL_NAME", "gemini-1.5-flash")
+try:
+    TEMPERATURE = float(os.getenv("TEMPERATURE", "0.2"))
+except Exception:
+    TEMPERATURE = 0.2
+
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-genai.configure(api_key=GOOGLE_API_KEY)
-MODEL_NAME = os.getenv("MODEL_NAME", "gemini-1.5-flash-latest")
 
-# Discover an available model for this API/version at runtime and cache it
-_CACHED_MODEL_NAME = None
-
-def _discover_available_model():
-    global _CACHED_MODEL_NAME
-    if _CACHED_MODEL_NAME:
-        return _CACHED_MODEL_NAME
+# Import google.generativeai only if enabled+key present
+genai = None
+if AI_ENABLED and GOOGLE_API_KEY:
     try:
-        models = list(genai.list_models())
-        # Normalize supported methods key differences
-        def supports_generate(m):
-            methods = getattr(m, 'supported_generation_methods', None)
-            if not methods and hasattr(m, 'generation_methods'):
-                methods = getattr(m, 'generation_methods')
-            methods = set((methods or []))
-            return ('generateContent' in methods) or ('generate_content' in methods)
+        import google.generativeai as genai  # type: ignore
+        genai.configure(api_key=GOOGLE_API_KEY)
+        app.logger.info(f"AI is ENABLED. Using model: {MODEL_NAME}")
+    except Exception as e:
+        app.logger.error(f"Failed to init Google Generative AI SDK: {e}")
+        genai = None
+else:
+    app.logger.info("AI is DISABLED (no calls will be made).")
 
-        supported = [m for m in models if supports_generate(m)]
-        # Preferred order substrings
-        preferences = [
-            'gemini-1.5-flash-002',
-            'gemini-1.5-flash-001',
-            'gemini-1.5-flash-8b',
-            'gemini-1.5-flash',
-            'gemini-1.5-pro-002',
-            'gemini-1.5-pro-001',
-            'gemini-1.5-pro',
-        ]
-        names = [getattr(m, 'name', '') for m in supported]
-        # Names returned are like 'models/gemini-1.5-flash-001' — strip prefix
-        stripped = [n.split('/')[-1] for n in names]
-        # Avoid experimental models
-        stripped = [n for n in stripped if '-exp' not in n]
-        for pref in preferences:
-            for n in stripped:
-                if pref in n:
-                    _CACHED_MODEL_NAME = n
-                    return _CACHED_MODEL_NAME
-        # Fallback: first supported model
-        if stripped:
-            _CACHED_MODEL_NAME = stripped[0]
-            return _CACHED_MODEL_NAME
-    except Exception:
-        pass
-    # As last resort, return env/default value
-    _CACHED_MODEL_NAME = MODEL_NAME
-    return _CACHED_MODEL_NAME
-
-# =========================================================
-# Dependency to get a DB session for each request
-# =========================================================
+# =========================
+# Utilities
+# =========================
 def get_db():
     db = database.SessionLocal()
     try:
@@ -453,270 +92,336 @@ def get_db():
     finally:
         db.close()
 
-# =========================================================
-# Authentication Decorator
-# =========================================================
+def jwt_encode(payload: dict, secret: str) -> str:
+    import jwt  # PyJWT
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+def jwt_decode(token: str, secret: str) -> dict:
+    import jwt  # PyJWT
+    return jwt.decode(token, secret, algorithms=["HS256"])
+
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         token = None
-        if 'Authorization' in request.headers:
-            token = request.headers['Authorization'].split(" ")[1]
+        if "Authorization" in request.headers:
+            parts = request.headers["Authorization"].split(" ")
+            if len(parts) == 2 and parts[0].lower() == "bearer":
+                token = parts[1]
+
         if not token:
-            return jsonify({'message': 'Token is missing!'}), 401
+            return jsonify({"message": "Token is missing!"}), 401
+
         try:
-            data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
+            data = jwt_decode(token, app.config["SECRET_KEY"])
             db: Session = next(get_db())
-            current_user = db.query(models.User).filter_by(email=data['email']).first()
+            current_user = db.query(models.User).filter_by(email=data["email"]).first()
             if not current_user:
-                 return jsonify({'message': 'User not found!'}), 401
+                return jsonify({"message": "User not found!"}), 401
         except Exception as e:
-            return jsonify({'message': 'Token is invalid!', 'error': str(e)}), 401
+            return jsonify({"message": "Token is invalid!", "error": str(e)}), 401
+
         return f(current_user, *args, **kwargs)
     return decorated
 
-# =========================================================
-# Text Extraction Helpers
-# =========================================================
-def extract_text_from_pdf(filepath):
+def extract_text_from_pdf(filepath: str) -> str:
+    """Extract text from PDF; OCR each page if needed."""
     text = ""
     with fitz.open(filepath) as doc:
         for page in doc:
             page_text = page.get_text()
             if not page_text.strip():
+                # page looks like a scan -> OCR the rendered image
                 pix = page.get_pixmap()
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 page_text = pytesseract.image_to_string(img)
             text += page_text + "\n"
     return text
 
-def extract_text_from_docx(filepath):
-    doc = docx.Document(filepath)
-    return "\n".join([p.text for p in doc.paragraphs])
+def extract_text_from_docx(filepath: str) -> str:
+    d = docx.Document(filepath)
+    return "\n".join(p.text for p in d.paragraphs)
 
-# =========================================================
-# Routes
-# =========================================================
+def extract_text_from_image(filepath: str) -> str:
+    img = Image.open(filepath).convert("RGB")
+    return pytesseract.image_to_string(img)
 
-@app.post('/api/register')
+def extract_text_from_url(url: str) -> str:
+    """Fetch HTML and return readable text (basic boilerplate removal)."""
+    resp = requests.get(url, timeout=15)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    text = soup.get_text(separator="\n")
+    lines = [ln.strip() for ln in text.splitlines()]
+    chunks = [ln for ln in lines if ln]
+    return "\n".join(chunks)
+
+def safe_answer_mock(reason: str) -> dict:
+    return {
+        "answer": f"(mock) AI disabled or unavailable: {reason}",
+        "_used_model": None,
+        "_mode": "mock"
+    }
+
+# =========================
+# Auth Routes
+# =========================
+@app.post("/api/register")
 def register():
     db: Session = next(get_db())
-    data = request.get_json()
+    data = request.get_json() or {}
     try:
-        db_user = db.query(models.User).filter(models.User.email == data['email']).first()
-        if db_user:
-            return jsonify({'message': 'User already exists!'}), 409
-        hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-        new_user = models.User(name=data.get('name'), email=data['email'], hashed_password=hashed_password)
+        email = (data.get("email") or "").strip().lower()
+        password = data.get("password") or ""
+        name = data.get("name") or None
+
+        if not email or not password:
+            return jsonify({"message": "Missing data"}), 400
+
+        if db.query(models.User).filter(models.User.email == email).first():
+            return jsonify({"message": "User already exists!"}), 409
+
+        hashed_password = bcrypt.generate_password_hash(password).decode("utf-8")
+        new_user = models.User(name=name, email=email, hashed_password=hashed_password)
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
-        return jsonify({'message': 'Registered successfully!'}), 201
+        return jsonify({"message": "Registered successfully!"}), 201
     except Exception as e:
         db.rollback()
-        return jsonify({'message': 'Server error during registration', 'error': str(e)}), 500
+        app.logger.exception("Error in /api/register")
+        return jsonify({"message": "Server error during registration", "error": str(e)}), 500
     finally:
         db.close()
 
-@app.post('/api/login')
+@app.post("/api/login")
 def login():
     db: Session = next(get_db())
-    data = request.get_json()
+    data = request.get_json() or {}
     try:
-        user = db.query(models.User).filter(models.User.email == data['email']).first()
-        if not user or not user.hashed_password or not bcrypt.check_password_hash(user.hashed_password, data['password']):
-            return jsonify({'message': 'Invalid credentials!'}), 401
-        token = jwt.encode(
-    {'email': user.email, 'exp': datetime.now(timezone.utc) + timedelta(hours=24)},
-    app.config['SECRET_KEY'],
-    algorithm="HS256"
-)
+        email = (data.get("email") or "").strip().lower()
+        password = data.get("password") or ""
+        user = db.query(models.User).filter(models.User.email == email).first()
 
-        return jsonify({'token': token})
+        if not user or not user.hashed_password or not bcrypt.check_password_hash(user.hashed_password, password):
+            return jsonify({"message": "Invalid credentials!"}), 401
+
+        token = jwt_encode(
+            {"email": user.email, "exp": datetime.now(timezone.utc) + timedelta(hours=24)},
+            app.config["SECRET_KEY"],
+        )
+        return jsonify({"token": token})
     finally:
         db.close()
 
-@app.post('/api/google-login')
+@app.post("/api/google-login")
 def google_login():
     db: Session = next(get_db())
-    data = request.get_json()
-    token_from_frontend = data.get('credential')
+    data = request.get_json() or {}
+    token_from_frontend = data.get("credential")
     try:
-        idinfo = id_token.verify_oauth2_token(token_from_frontend, requests.Request(), os.getenv("VITE_GOOGLE_CLIENT_ID"))
-        email = idinfo['email']
-        name = idinfo['name']
+        info = id_token.verify_oauth2_token(
+            token_from_frontend,
+            g_requests.Request(),
+            os.getenv("VITE_GOOGLE_CLIENT_ID"),
+        )
+        email = info["email"].lower()
+        name = info.get("name")
+
         user = db.query(models.User).filter(models.User.email == email).first()
         if not user:
             user = models.User(name=name, email=email, hashed_password=None)
             db.add(user)
             db.commit()
             db.refresh(user)
-        app_token = jwt.encode(
-    {'email': user.email, 'exp': datetime.now(timezone.utc) + timedelta(hours=24)},
-    app.config['SECRET_KEY'],
-    algorithm="HS256"
-)
 
-        return jsonify({'token': app_token})
+        app_token = jwt_encode(
+            {"email": user.email, "exp": datetime.now(timezone.utc) + timedelta(hours=24)},
+            app.config["SECRET_KEY"],
+        )
+        return jsonify({"token": app_token})
     except Exception as e:
         db.rollback()
-        return jsonify({'message': 'Google Sign-In failed.', 'error': str(e)}), 401
+        app.logger.exception("Error in /api/google-login")
+        return jsonify({"message": "Google Sign-In failed.", "error": str(e)}), 401
     finally:
         db.close()
 
-# @app.post('/api/documents')
-# @token_required
-# def upload_and_process_document(current_user):
-#     db: Session = next(get_db())
-#     if 'file' not in request.files:
-#         return jsonify({"error": "No file part"}), 400
-    
-#     file = request.files['file']
-#     filename = file.filename
-#     filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-#     file.save(filepath)
-    
-#     try:
-#         extracted_text = ""
-#         ext = os.path.splitext(filename)[1].lower()
-#         if ext == '.pdf':
-#             extracted_text = extract_text_from_pdf(filepath)
-#         elif ext == '.docx':
-#             extracted_text = extract_text_from_docx(filepath)
-#         elif ext == '.txt':
-#             with open(filepath, 'r') as f:
-#                 extracted_text = f.read()
-
-#         new_document = models.Document(filename=filename, text=extracted_text)
-#         db.add(new_document)
-#         db.commit()
-#         db.refresh(new_document)
-        
-#         return jsonify({"message": "Document processed successfully", "doc_id": new_document.id})
-#     except Exception as e:
-#         db.rollback()
-#         return jsonify({'message': 'Error processing document', 'error': str(e)}), 500
-#     finally:
-#         db.close()
-@app.post('/api/documents')
+# =========================
+# Document Routes
+# =========================
+@app.post("/api/documents")
 @token_required
 def upload_and_process_document(current_user):
+    """
+    Accepts either:
+      - multipart/form-data with 'file' (pdf/docx/txt/png/jpg/jpeg/tiff/bmp/webp)
+      - application/json with { "url": "https://..." } to import a web page
+      - application/json with { "note": "..." } to save a note
+    """
     db: Session = next(get_db())
     try:
-        if 'file' not in request.files:
-            return jsonify({"error": "No file part"}), 400
+        # ---- 1) FILE UPLOAD PATH (multipart/form-data) ----
+        if "file" in request.files:
+            file = request.files["file"]
+            if not file or file.filename.strip() == "":
+                return jsonify({"error": "No file selected"}), 400
 
-        file = request.files['file']
-        if file.filename == "":
-            return jsonify({"error": "No file selected"}), 400
+            filename = secure_filename(file.filename)
+            filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            file.save(filepath)
+            app.logger.info(f"Saved uploaded file to {filepath}")
 
-        # save securely
-        filename = secure_filename(file.filename)
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-        file.save(filepath)
-        app.logger.info(f"Saved uploaded file to {filepath}")
+            extracted_text = ""
+            ext = os.path.splitext(filename)[1].lower()
+            if ext == ".pdf":
+                extracted_text = extract_text_from_pdf(filepath)
+            elif ext == ".docx":
+                extracted_text = extract_text_from_docx(filepath)
+            elif ext == ".txt":
+                with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+                    extracted_text = f.read()
+            elif ext in [".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp"]:
+                extracted_text = extract_text_from_image(filepath)
+            else:
+                return jsonify({"error": f"Unsupported file type: {ext}"}), 400
 
-        # extract text
-        extracted_text = ""
-        ext = os.path.splitext(filename)[1].lower()
-        if ext == '.pdf':
-            extracted_text = extract_text_from_pdf(filepath)
-        elif ext == '.docx':
-            extracted_text = extract_text_from_docx(filepath)
-        elif ext == '.txt':
-            with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
-                extracted_text = f.read()
+            new_document = models.Document(
+                filename=filename,
+                text=extracted_text,
+                user_id=getattr(current_user, "id", None),
+            )
+            db.add(new_document)
+            db.commit()
+            db.refresh(new_document)
+            return jsonify({"message": "Document processed successfully", "doc_id": new_document.id}), 200
 
-        # create DB document — include user_id if your model expects it
-        # adjust field names if your models.Document has different column names
-        new_document = models.Document(
-            filename=filename,
-            text=extracted_text,
-            user_id=getattr(current_user, "id", None)  # safe assignment
-        )
-        db.add(new_document)
-        db.commit()
-        db.refresh(new_document)
+        # ---- 2) JSON PATH (application/json) ----
+        if request.is_json:
+            data = request.get_json() or {}
+            url = (data.get("url") or "").strip()
+            note = data.get("note")
 
-        # return the db id as doc_id (frontend expects "doc_id")
-        return jsonify({"message": "Document processed successfully", "doc_id": new_document.id}), 200
+            if url:
+                try:
+                    parsed = urlparse(url)
+                    if not parsed.scheme or not parsed.netloc:
+                        return jsonify({"error": "Invalid URL"}), 400
+                    text = extract_text_from_url(url)
+                    filename = f"web_{parsed.netloc}.txt"
+                    new_document = models.Document(
+                        filename=filename,
+                        text=text,
+                        user_id=getattr(current_user, "id", None),
+                    )
+                    db.add(new_document)
+                    db.commit()
+                    db.refresh(new_document)
+                    return jsonify({"message": "Web page imported", "doc_id": new_document.id}), 200
+                except Exception as e:
+                    db.rollback()
+                    return jsonify({"error": f"Failed to fetch URL: {str(e)}"}), 500
+
+            if isinstance(note, str) and note.strip():
+                filename = f"note_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+                new_document = models.Document(
+                    filename=filename,
+                    text=note.strip(),
+                    user_id=getattr(current_user, "id", None),
+                )
+                db.add(new_document)
+                db.commit()
+                db.refresh(new_document)
+                return jsonify({"message": "Note saved", "doc_id": new_document.id}), 200
+
+            return jsonify({"error": "Provide either 'file', 'url', or 'note'"}), 400
+
+        # ---- 3) No file and not JSON ----
+        return jsonify({"error": "No file part and no JSON body"}), 400
 
     except Exception as e:
         db.rollback()
         app.logger.exception("Error in upload_and_process_document")
-        return jsonify({'message': 'Error processing document', 'error': str(e)}), 500
+        return jsonify({"message": "Error processing document", "error": str(e)}), 500
     finally:
         db.close()
 
-
-@app.get('/api/documents/<int:doc_id>')
+@app.get("/api/documents/<int:doc_id>")
 @token_required
-def get_document_details(current_user, doc_id):
+def get_document_details(current_user, doc_id: int):
     db: Session = next(get_db())
     try:
         document = db.query(models.Document).filter(models.Document.id == doc_id).first()
         if not document:
             return jsonify({"error": "Document not found"}), 404
-        
-        messages = db.query(models.Message).filter(models.Message.document_id == doc_id).order_by(models.Message.created_at.asc()).all()
-        
+
+        messages = (
+            db.query(models.Message)
+            .filter(models.Message.document_id == doc_id)
+            .order_by(models.Message.created_at.asc())
+            .all()
+        )
+
+        # include message_id so the frontend can show thumbs on history too
         return jsonify({
             "filename": document.filename,
             "text": document.text,
-            "conversation": [{"role": msg.role, "content": msg.content, "time": msg.created_at.strftime("%H:%M")} for msg in messages]
+            "conversation": [
+                {
+                    "id": m.id,
+                    "message_id": m.id if m.role == "assistant" else None,
+                    "role": m.role,
+                    "content": m.content,
+                    "time": m.created_at.strftime("%H:%M") if getattr(m, "created_at", None) else None
+                } for m in messages
+            ],
         })
     finally:
         db.close()
 
-@app.get('/api/documents')
+@app.get("/api/documents")
 @token_required
 def list_documents(current_user):
     db: Session = next(get_db())
     try:
-        query = db.query(models.Document)
-        # If your model has user_id, filter by it; otherwise return all
-        if hasattr(models.Document, 'user_id') and getattr(current_user, 'id', None) is not None:
-            query = query.filter(models.Document.user_id == current_user.id)
-        docs = query.order_by(models.Document.created_at.desc()).all()
+        q = db.query(models.Document)
+        if hasattr(models.Document, "user_id") and getattr(current_user, "id", None):
+            q = q.filter(models.Document.user_id == current_user.id)
+        docs = q.order_by(models.Document.created_at.desc()).all()
         return jsonify([
             {
                 "id": d.id,
                 "filename": d.filename,
-                "created_at": d.created_at.isoformat() if getattr(d, 'created_at', None) else None,
-                # small preview for UI; avoid sending full text for huge docs
-                "text": (d.text or "")[:300]
-            }
-            for d in docs
+                "created_at": d.created_at.isoformat() if getattr(d, "created_at", None) else None,
+                "text": (d.text or "")[:300],
+            } for d in docs
         ])
     finally:
         db.close()
 
-@app.delete('/api/documents/<int:doc_id>')
+@app.delete("/api/documents/<int:doc_id>")
 @token_required
-def delete_document(current_user, doc_id):
+def delete_document(current_user, doc_id: int):
     db: Session = next(get_db())
     try:
         document = db.query(models.Document).filter(models.Document.id == doc_id).first()
         if not document:
             return jsonify({"error": "Document not found"}), 404
 
-        # Authorization: if user_id exists, ensure owner
-        if hasattr(models.Document, 'user_id') and getattr(current_user, 'id', None) is not None:
+        if hasattr(models.Document, "user_id") and getattr(current_user, "id", None):
             if document.user_id != current_user.id:
                 return jsonify({"error": "Not authorized to delete this document"}), 403
 
-        # Try to remove the file from disk
         try:
             if document.filename:
-                path = os.path.join(app.config['UPLOAD_FOLDER'], document.filename)
+                path = os.path.join(app.config["UPLOAD_FOLDER"], document.filename)
                 if os.path.exists(path):
                     os.remove(path)
         except Exception:
-            # Ignore file removal errors to not block DB cleanup
             pass
 
-        # Delete related chunks/messages if you have FKs with cascade; otherwise manual cleanup
-        # Here we assume DB-level ON DELETE CASCADE for related rows where applicable
         db.delete(document)
         db.commit()
         return jsonify({"message": "Document deleted"}), 200
@@ -726,90 +431,293 @@ def delete_document(current_user, doc_id):
     finally:
         db.close()
 
-# @app.get('/uploads/<filename>')
-# def uploaded_file(filename):
-#     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+@app.route("/uploads/<path:filename>")
+def serve_file(filename: str):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
-@app.post('/api/ask')
+# =========================
+# Feedback Routes (match your Feedback model: message_id, rating, note)
+# =========================
+@app.post("/api/feedback")
+@token_required
+def create_feedback(current_user):
+    """
+    Body: { "message_id": number, "rating": "up" | "down", "note"?: string }
+    Creates a feedback row (no per-user uniqueness; matches your Feedback schema).
+    """
+    db: Session = next(get_db())
+    data = request.get_json() or {}
+    try:
+        message_id = data.get("message_id")
+        rating = (data.get("rating") or "").lower()
+        note = data.get("note")
+
+        try:
+            message_id = int(message_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid message_id"}), 400
+
+        if rating not in ("up", "down"):
+            return jsonify({"error": "rating must be 'up' or 'down'"}), 400
+
+        # Ensure message exists
+        msg = db.query(models.Message).filter(models.Message.id == message_id).first()
+        if not msg:
+            return jsonify({"error": "Message not found"}), 404
+
+        fb = models.Feedback(message_id=message_id, rating=rating, note=note)
+        db.add(fb)
+        db.commit()
+        db.refresh(fb)
+
+        return jsonify({
+            "message": "Feedback saved",
+            "feedback": {
+                "id": fb.id,
+                "message_id": fb.message_id,
+                "rating": fb.rating,
+                "note": fb.note
+            }
+        }), 200
+    except Exception as e:
+        db.rollback()
+        return jsonify({"error": f"Failed to save feedback: {str(e)}"}), 500
+    finally:
+        db.close()
+
+@app.get("/api/feedback/<int:message_id>")
+@token_required
+def get_feedback_summary(current_user, message_id: int):
+    """
+    Returns counts for a message_id.
+    """
+    db: Session = next(get_db())
+    try:
+        if not db.query(models.Message.id).filter(models.Message.id == message_id).first():
+            return jsonify({"error": "Message not found"}), 404
+
+        up_count = db.query(func.count(models.Feedback.id)).filter(
+            models.Feedback.message_id == message_id,
+            models.Feedback.rating == "up"
+        ).scalar() or 0
+
+        down_count = db.query(func.count(models.Feedback.id)).filter(
+            models.Feedback.message_id == message_id,
+            models.Feedback.rating == "down"
+        ).scalar() or 0
+
+        return jsonify({
+            "message_id": message_id,
+            "counts": {"up": up_count, "down": down_count}
+        }), 200
+    finally:
+        db.close()
+
+# =========================
+# Q&A Route (Gemini guarded)
+# =========================
+@app.post("/api/ask")
 @token_required
 def ask_question(current_user):
     db: Session = next(get_db())
-    data = request.get_json()
-    # Ensure doc_id is an integer to avoid type mismatch with DB (INTEGER)
-    raw_doc_id = data.get('doc_id')
+    data = request.get_json() or {}
+
+    # guard: doc id format
+    raw_doc_id = data.get("doc_id")
     try:
         doc_id = int(raw_doc_id)
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid doc_id; must be an integer."}), 400
 
-    question = data.get('question', '').strip()
-    
+    # guard: non-empty question
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "Empty question"}), 400
+
+    # optional header to force mock path from frontend
+    force_mock = request.headers.get("x-ai-mock", "").lower() == "true"
+
     try:
-        user_message = models.Message(role='user', content=question, document_id=doc_id)
-        db.add(user_message)
+        # Save user message
+        user_msg = models.Message(role="user", content=question, document_id=doc_id)
+        db.add(user_msg)
         db.commit()
 
+        # Fetch context
         document = db.query(models.Document).filter(models.Document.id == doc_id).first()
         if not document:
             return jsonify({"error": "Document context not found"}), 404
 
-        # Reduce input tokens: limit context length defensively
+        # If AI disabled or no SDK, return mock immediately — include message_id
+        if force_mock or (not AI_ENABLED) or (genai is None):
+            payload = safe_answer_mock("AI disabled or not initialized")
+            assistant_msg = models.Message(
+                role="assistant", content=payload["answer"], document_id=doc_id
+            )
+            db.add(assistant_msg)
+            db.commit()
+            db.refresh(assistant_msg)
+            payload["message_id"] = assistant_msg.id
+            return jsonify(payload), 200
+
+        # ---- Live Gemini AI ----
+        from prompts import build_prompt, parse_llm_json
         safe_context = (document.text or "")[:6000]
         prompt = build_prompt(context=safe_context, question=question)
-        # Discover or use cached available model
-        used_model = _discover_available_model()
-        model = genai.GenerativeModel(used_model)
-        # Exponential backoff retries on 429/quota
-        attempt = 0
-        max_attempts = 3
-        last_err_str = None
-        while attempt < max_attempts:
-            try:
-                response = model.generate_content(prompt)
-                break
-            except Exception as err:
-                err_str = str(err)
-                last_err_str = err_str
-                if '429' in err_str or 'quota' in err_str.lower() or 'rate' in err_str.lower():
-                    # Backoff with jitter
-                    sleep_s = (2 ** attempt) + (0.2 * attempt)
-                    time.sleep(sleep_s)
-                    attempt += 1
-                    continue
-                raise
-        else:
-            # All attempts failed with rate limit
-            retry_after = None
-            try:
-                import re
-                m = re.search(r"retry.*?(\d+\.?\d*)s", last_err_str or '', re.IGNORECASE)
-                if m:
-                    retry_after = float(m.group(1))
-            except Exception:
-                retry_after = None
-            message = 'Rate limit or quota exceeded for the Gemini API. Please check your plan/billing or retry later.'
-            payload = {"error": message, "details": last_err_str, "_used_model": used_model}
-            if retry_after is not None:
-                payload["retry_after_seconds"] = retry_after
-            return jsonify(payload), 429
-        response_text = getattr(response, "text", "")
-        parsed = parse_llm_json(response_text)
-        
-        assistant_message = models.Message(role='assistant', content=parsed['answer'], document_id=doc_id)
-        db.add(assistant_message)
-        db.commit()
+        model = genai.GenerativeModel(MODEL_NAME)
 
-        return jsonify({**parsed, "_used_model": used_model}), 200
+        response = model.generate_content(prompt, generation_config={"temperature": TEMPERATURE})
+        response_text = getattr(response, "text", "") or ""
+
+        try:
+            parsed = parse_llm_json(response_text)
+        except Exception:
+            parsed = {"answer": response_text}
+
+        assistant_msg = models.Message(
+            role="assistant", content=parsed.get("answer") or "", document_id=doc_id
+        )
+        db.add(assistant_msg)
+        db.commit()
+        db.refresh(assistant_msg)
+
+        parsed["_used_model"] = MODEL_NAME
+        parsed["_mode"] = "live"
+        parsed["message_id"] = assistant_msg.id
+        return jsonify(parsed), 200
+
     except Exception as e:
         db.rollback()
-        return jsonify({"error": f"Failed to get response: {str(e)}"}), 500
+        fail_text = f"Failed to get response: {str(e)}"
+        assistant_msg = models.Message(
+            role="assistant", content=fail_text, document_id=doc_id
+        )
+        db.add(assistant_msg)
+        db.commit()
+        db.refresh(assistant_msg)
+        return jsonify({"error": fail_text, "message_id": assistant_msg.id}), 500
+
     finally:
         db.close()
-@app.route('/uploads/<path:filename>')
-def serve_file(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
-if __name__ == '__main__':
+# # ---------- AUTH UTILS ----------
+# def get_db():
+#     db = database.SessionLocal()
+#     try:
+#         yield db
+#     finally:
+#         db.close()
+
+# def jwt_encode(payload: dict, secret: str) -> str:
+#     import jwt
+#     return jwt.encode(payload, secret, algorithm="HS256")
+
+# def jwt_decode(token: str, secret: str) -> dict:
+#     import jwt
+#     return jwt.decode(token, secret, algorithms=["HS256"])
+
+# def token_required(f):
+#     from functools import wraps
+#     @wraps(f)
+#     def decorated(*args, **kwargs):
+#         token = None
+#         if "Authorization" in request.headers:
+#             parts = request.headers["Authorization"].split(" ")
+#             if len(parts) == 2 and parts[0].lower() == "bearer":
+#                 token = parts[1]
+#         if not token:
+#             return jsonify({"message": "Token missing!"}), 401
+#         try:
+#             data = jwt_decode(token, app.config["SECRET_KEY"])
+#             db: Session = next(get_db())
+#             current_user = db.query(models.User).filter_by(email=data["email"]).first()
+#             if not current_user:
+#                 return jsonify({"message": "User not found"}), 401
+#         except Exception as e:
+#             return jsonify({"message": "Token invalid", "error": str(e)}), 401
+#         return f(current_user, *args, **kwargs)
+#     return decorated
+
+# # ---------- UPLOAD ROUTE ----------
+# @app.post("/api/documents")
+# @token_required
+# def upload_and_process_document(current_user):
+#     db: Session = next(get_db())
+#     try:
+#         # 1️⃣ If file upload
+#         if "file" in request.files:
+#             file = request.files["file"]
+#             if not file or file.filename.strip() == "":
+#                 return jsonify({"error": "No file selected"}), 400
+#             filename = secure_filename(file.filename)
+#             filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+#             file.save(filepath)
+
+#             ext = os.path.splitext(filename)[1].lower()
+#             extracted_text = ""
+#             if ext == ".pdf":
+#                 extracted_text = extract_text_from_pdf(filepath)
+#             elif ext == ".docx":
+#                 extracted_text = extract_text_from_docx(filepath)
+#             elif ext == ".txt":
+#                 with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+#                     extracted_text = f.read()
+#             elif ext in [".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".webp"]:
+#                 extracted_text = extract_text_from_image(filepath)
+#             else:
+#                 return jsonify({"error": f"Unsupported file type: {ext}"}), 400
+
+#             doc = models.Document(filename=filename, text=extracted_text, user_id=current_user.id)
+#             db.add(doc)
+#             db.commit()
+#             db.refresh(doc)
+#             return jsonify({"message": "Document processed successfully", "doc_id": doc.id}), 200
+
+#         # 2️⃣ If JSON input (URL or Note)
+#         if request.is_json:
+#             data = request.get_json() or {}
+#             url = (data.get("url") or "").strip()
+#             note = (data.get("note") or "").strip()
+
+#             if url:
+#                 parsed = urlparse(url)
+#                 if not parsed.scheme or not parsed.netloc:
+#                     return jsonify({"error": "Invalid URL"}), 400
+#                 try:
+#                     text = extract_text_from_url(url)
+#                 except Exception as e:
+#                     return jsonify({"error": f"Failed to fetch URL: {str(e)}"}), 500
+#                 filename = f"web_{parsed.netloc}.txt"
+#                 doc = models.Document(filename=filename, text=text, user_id=current_user.id)
+#                 db.add(doc)
+#                 db.commit()
+#                 db.refresh(doc)
+#                 return jsonify({"message": "Web page imported", "doc_id": doc.id}), 200
+
+#             if note:
+#                 filename = f"note_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+#                 doc = models.Document(filename=filename, text=note, user_id=current_user.id)
+#                 db.add(doc)
+#                 db.commit()
+#                 db.refresh(doc)
+#                 return jsonify({"message": "Note saved", "doc_id": doc.id}), 200
+
+#             return jsonify({"error": "Provide either 'file', 'url', or 'note'"}), 400
+
+#         # 3️⃣ Fallback if neither
+#         return jsonify({"error": "No file or JSON provided"}), 400
+
+#     except Exception as e:
+#         db.rollback()
+#         app.logger.exception("Error in upload_and_process_document")
+#         return jsonify({"message": "Error processing document", "error": str(e)}), 500
+#     finally:
+#         db.close()
+
+# -------------------------------
+# (keep your feedback + ask_question routes exactly as in your current version)
+# -------------------------------
+
+if __name__ == "__main__":
+    import jwt  # noqa: F401
     app.run(host="0.0.0.0", port=5001, debug=True)
-
-    # hii
